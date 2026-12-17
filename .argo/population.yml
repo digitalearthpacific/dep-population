@@ -1,70 +1,112 @@
+# Make population density tiles for the DEP countries and publish them to S3.
+# Submit by hand on the prod cluster:
+#   argo submit -n argo .argo/population.yml
+# Override a parameter with e.g. -p bucket=dep-public-staging
+apiVersion: argoproj.io/v1alpha1
 kind: Workflow
 metadata:
-  generateName: dep-pops-
+  generateName: dep-population-
   namespace: argo
 spec:
-  entrypoint: loop-map-ocm
+  entrypoint: process-tiles
   serviceAccountName: public-bucket-writer
+  # Many pods run, so remove each as it succeeds; failed ones stay for debugging
   podGC:
     strategy: OnPodSuccess
     deleteDelayDuration: 600s
+  ttlStrategy:
+    secondsAfterSuccess: 3600
+    secondsAfterFailure: 86400
   parallelism: 35
-  activeDeadlineSeconds: 36000 
+  activeDeadlineSeconds: 36000
+  # Stop Karpenter from removing a node while a tile is processing
+  podMetadata:
+    annotations:
+      karpenter.sh/do-not-disrupt: "true"
+  nodeSelector:
+    dep/workload: data-processing
   tolerations:
-  - key: digitalearthpacific.org/node-purpose
+  - key: dep/workload
     operator: Equal
-    value: argo
+    value: data-processing
     effect: NoSchedule
   arguments:
     parameters:
     - name: image-tag
-      value: "2214629"
+      value: "v0.2.0" # ghcr.io/digitalearthpacific/dep-population tag
+    - name: bucket
+      value: "dep-public-prod" # Outputs go to s3://<bucket>/dep_pdhhdx_population/
   templates:
-  - name: loop-map-ocm
-    retryStrategy:
-      limit: "2"
-      retryPolicy: "Always"
+  - name: process-tiles
     dag:
       tasks:
-        - name: generate-ids
-          template: generate
-        - name: process-id
-          depends: generate-ids.Succeeded
-          template: process-item
-          arguments:
-            parameters:
-            - name: id
-              value: "{{item}}"
-          withParam: "{{ tasks.generate-ids.outputs.result }}"
-  - name: generate
+      - name: list-tiles
+        template: list-tiles
+      - name: process-tile
+        depends: list-tiles.Succeeded
+        template: process-tile
+        arguments:
+          parameters:
+          - name: tile-id
+            value: "{{item}}"
+        withParam: "{{ tasks.list-tiles.outputs.result }}"
+      # Only once every tile has succeeded. Skipped means no tiles were left to make.
+      - name: write-stac-catalog
+        depends: "process-tile.Succeeded || process-tile.Skipped"
+        template: write-stac-catalog
+
+  # Prints the tiles that have no STAC item in the bucket yet, so a rerun only
+  # does what is missing
+  - name: list-tiles
     container:
       image: "ghcr.io/digitalearthpacific/dep-population:{{ workflow.parameters.image-tag }}"
-      imagePullPolicy: IfNotPresent
       resources:
-        requests: 
-          memory: 100Mi
-          cpu: 1.0
+        requests:
+          memory: 1Gi
+          cpu: 1
       command: [ python ]
       args:
-        - dep_population/main.py
-        - print-ids
-  - name: process-item
+      - dep_population/main.py
+      - print-ids
+      - --bucket
+      - "{{ workflow.parameters.bucket }}"
+
+  - name: process-tile
     inputs:
       parameters:
-      - name: id
+      - name: tile-id
+    retryStrategy:
+      limit: "2"
+      retryPolicy: Always
     container:
       image: "ghcr.io/digitalearthpacific/dep-population:{{ workflow.parameters.image-tag }}"
-      imagePullPolicy: IfNotPresent
       resources:
-        requests: 
+        requests:
           memory: 32Gi
-          cpu: 4.0
+          cpu: 4
         limits:
           memory: 32Gi
-          cpu: 4.0
+          cpu: 4
       command: [ python ]
       args:
-        - dep_population/main.py
-        - run-task
-        - --tile-id
-        - "{{ inputs.parameters.id }}"
+      - dep_population/main.py
+      - run-task
+      - --tile-id
+      - "{{ inputs.parameters.tile-id }}"
+      - --bucket
+      - "{{ workflow.parameters.bucket }}"
+
+  # Writes the stac-geoparquet file of all items and the collection.json
+  - name: write-stac-catalog
+    container:
+      image: "ghcr.io/digitalearthpacific/dep-population:{{ workflow.parameters.image-tag }}"
+      resources:
+        requests:
+          memory: 2Gi
+          cpu: 1
+      command: [ python ]
+      args:
+      - dep_population/main.py
+      - write-stac-catalog
+      - --bucket
+      - "{{ workflow.parameters.bucket }}"

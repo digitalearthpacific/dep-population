@@ -1,0 +1,135 @@
+# DEP Population
+
+Population density grids for the 22 Pacific Island countries and territories
+covered by [Digital Earth Pacific](https://digitalearthpacific.org) (DEP), made
+from national population grids.
+
+## Outputs
+
+One cloud-optimized GeoTIFF and one STAC item per DEP grid tile, in
+`s3://dep-public-prod/dep_pdhhdx_population/0-2-0/<column>/<row>/2023_2026/`:
+
+| File | Contents |
+|---|---|
+| `dep_pdhhdx_population_<column>_<row>_2023_2026_pop_per_sqkm.tif` | Persons per square kilometer, float32 |
+| `dep_pdhhdx_population_<column>_<row>_2023_2026.stac-item.json` | STAC item for the tile |
+
+Tiles are 96 km square with 100 m pixels, in the DEP grid (EPSG:3832). Only
+tiles that overlap a DEP country's land are made. A tile that no source grid
+covers, such as one with only remote uninhabited islands, has no data in every
+pixel.
+
+## Finding the data with STAC
+
+This isn't a production product, so it isn't in DEP's STAC API. Instead the
+version's folder has a static STAC catalog:
+
+| File | Contents |
+|---|---|
+| `collection.json` | STAC collection describing the dataset. Every item links to it. |
+| `dep_pdhhdx_population_0-2-0.parquet` | All items in one [stac-geoparquet](https://github.com/stac-utils/stac-geoparquet) file |
+
+Search the parquet file with [rustac](https://github.com/stac-utils/rustac-py),
+DuckDB or any GeoParquet reader. For example, to find the tiles that cover Suva:
+
+```python
+import rustac
+
+items = await rustac.search(
+    "https://dep-public-prod.s3.us-west-2.amazonaws.com/dep_pdhhdx_population/0-2-0/dep_pdhhdx_population_0-2-0.parquet",
+    intersects={"type": "Point", "coordinates": [178.44, -18.14]},
+)
+```
+
+The time label `2023_2026` covers the source years: Fiji is 2023, all other
+countries are 2026.
+
+## Sources
+
+| Countries | Source | Year |
+|---|---|---|
+| COK, FSM, KIR, MHL, NIU, NRU, PLW, SLB, TON, TUV, VUT, WLF, WSM | [Pacific Data Hub](https://pacificdata.org) population grids from SPC's Statistics for Development Division | 2026 |
+| FJI | Fiji Population Grids, copied to `s3://dep-public-staging/dep_population/raw/` | 2023 |
+| ASM, GUM, MNP, NCL, PCN, PNG, PYF, TKL | [WorldPop](https://www.worldpop.org) constrained 100 m estimates, release R2025A | 2026 |
+
+SPC recommends WorldPop for the countries it doesn't make grids for. WorldPop
+labels R2025A an alpha release that may change. The download links are in
+`dep_population/loader.py`.
+
+The Pacific Data Hub puts a Cloudflare bot check in front of its downloads, which
+blocks scripted requests from some networks. Where it does, those 13 countries fail
+with `403 Forbidden`.
+
+## How it works
+
+For each tile, the processing:
+
+1. Finds the countries in the tile from GADM boundaries.
+2. Downloads each country's population count grid and crops it to the tile.
+3. Divides counts by cell area to get density, in the grid's own projection.
+   Reprojecting counts would make them wrong, so this happens first.
+4. Reprojects the densities to the tile. Where countries overlap, the highest
+   density is used.
+
+## Running locally
+
+Install [uv](https://docs.astral.sh/uv/), then from the repository root:
+
+```bash
+uv sync
+uv run python dep_population/main.py print-ids                          # tiles not yet made, as JSON
+uv run python dep_population/main.py run-task --tile-id "[12, 345]"     # make one tile
+```
+
+Once all tiles are made, write the STAC catalog:
+
+```bash
+uv run python dep_population/main.py write-stac-catalog
+```
+
+All commands use your AWS credentials. `run-task` and `write-stac-catalog` write
+to S3. Each takes `--bucket <bucket>` for the output bucket (default
+`dep-public-prod`).
+
+Run `main.py` as a script, as above, not with `python -m`.
+
+## Tests
+
+```bash
+uv run pytest                    # all tests; most download data
+uv run pytest -m "not network"   # offline tests only
+```
+
+The network tests download Fiji's grid from S3 and process two Fiji tiles, one of
+which crosses 180°, and a patch of ocean with no data. They also download one country each from the Pacific Data Hub
+and WorldPop, so those two fail where those sites block the request. The GitHub
+Action runs the offline tests inside the Docker image before pushing it.
+
+## Running on Argo
+
+The workflow runs on the DEP prod Argo cluster and is started by hand. It lists
+the tiles that have no STAC item in the bucket yet, then makes each one, so a
+rerun only does what is missing. If every tile succeeds, it then writes the STAC
+catalog. If any fail, rerun the workflow: it makes only the missing tiles, then
+writes the catalog.
+
+```bash
+argo submit -n argo .argo/population.yml
+argo submit -n argo .argo/population.yml -p bucket=dep-public-staging
+```
+
+Parameters (see `.argo/population.yml`):
+
+- `image-tag`: tag of `ghcr.io/digitalearthpacific/dep-population` (default `v0.2.0`)
+- `bucket`: output bucket (default `dep-public-prod`)
+
+The image is built from the `Dockerfile` and pushed to the GitHub Container
+Registry by `.github/workflows/build-push-docker.yml`. Every push to `main` gets a
+short commit hash tag and `latest`; pushing a `v*` git tag also gets that tag.
+Pull requests only check that the image builds and the tests pass.
+
+## Making a new version
+
+When a source or the processing changes, update `VERSION` and, if the source
+years change, `DATETIME` in `dep_population/main.py`. Both are part of the
+output path, so a new version doesn't overwrite the old one.

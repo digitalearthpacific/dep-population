@@ -1,5 +1,6 @@
 import numpy as np
 from pyproj import CRS, Geod
+import rioxarray  # noqa: F401 (adds the .rio accessor used below)
 from shapely.geometry import box
 import xarray as xr
 
@@ -8,7 +9,7 @@ def population_density(population_count: xr.DataArray) -> xr.DataArray:
     """Convert the given population counts to densities
 
     Args:
-        population_count: A DataArray where each cell contains the 
+        population_count: A DataArray where each cell contains the
         population count in that location.
 
     Returns:
