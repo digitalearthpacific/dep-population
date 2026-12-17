@@ -51,7 +51,7 @@ countries are 2026.
 
 | Countries | Source | Year |
 |---|---|---|
-| COK, FSM, KIR, MHL, NIU, NRU, PLW, SLB, TON, TUV, VUT, WLF, WSM | [Pacific Data Hub](https://pacificdata.org) population grids from SPC's Statistics for Development Division | 2026 |
+| COK, FSM, KIR, MHL, NIU, NRU, PLW, SLB, TON, TUV, VUT, WLF, WSM | [Pacific Data Hub](https://pacificdata.org) population grids from SPC's Statistics for Development Division, copied to `s3://dep-public-staging/dep_population/raw/` | 2026 |
 | FJI | Fiji Population Grids, copied to `s3://dep-public-staging/dep_population/raw/` | 2023 |
 | ASM, GUM, MNP, NCL, PCN, PNG, PYF, TKL | [WorldPop](https://www.worldpop.org) constrained 100 m estimates, release R2025A | 2026 |
 
@@ -59,9 +59,12 @@ SPC recommends WorldPop for the countries it doesn't make grids for. WorldPop
 labels R2025A an alpha release that may change. The download links are in
 `dep_population/loader.py`.
 
-The Pacific Data Hub puts a Cloudflare bot check in front of its downloads, which
-blocks scripted requests from some networks. Where it does, those 13 countries fail
-with `403 Forbidden`.
+The Pacific Data Hub puts a Cloudflare bot check in front of all of
+pacificdata.org, including its CKAN API, and an API token doesn't get past it. So
+the 13 zips were downloaded in a browser and copied to the bucket with their
+original names. To update them, download the new zips from each dataset's page on
+pacificdata.org, upload them to the same folder, and change the file names in
+`loader.py` if they differ.
 
 ## How it works
 
@@ -116,9 +119,9 @@ uv run pytest -m "not blocked"   # skip sites that may refuse the download (what
 ```
 
 The network tests download Fiji's grid from S3 and process two Fiji tiles, one of
-which crosses 180°, and a patch of ocean with no data. They also download one
-country each from the Pacific Data Hub and WorldPop. Those two are marked
-`blocked`, because those sites refuse scripted downloads from some networks. The
+which crosses 180°, and a patch of ocean with no data. They also download Nauru's Pacific Data Hub
+grid from S3 and one country from WorldPop. The WorldPop one is marked `blocked`,
+because that site refuses scripted downloads from some networks. The
 GitHub Action runs all tests except the `blocked` ones inside the Docker image
 before pushing it.
 
