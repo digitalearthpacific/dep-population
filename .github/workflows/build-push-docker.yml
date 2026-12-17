@@ -54,7 +54,9 @@ jobs:
           target: test
           load: true
           tags: dep-population-test
-          cache-from: type=gha
+          # Separate scope, so the test stage's layers are cached too
+          cache-from: type=gha,scope=test
+          cache-to: type=gha,mode=max,scope=test
 
       - name: Run tests
         run: docker run --rm dep-population-test

@@ -1,15 +1,9 @@
-from dep_tools.grids import gadm
 from odc.geo.geobox import GeoBox
 import odc.geo.xr
 import requests
 from rasterio.io import MemoryFile, ZipMemoryFile
 import rioxarray as rx
 import xarray as xr
-
-
-def country_codes_for_area(area: GeoBox) -> list[str]:
-    """Determine the country codes for countries within an area."""
-    return gadm().to_crs(area.crs).clip(area.boundingbox.bbox).GID_0.unique().tolist()
 
 
 def load_population_counts(country_code: str, area: GeoBox) -> xr.DataArray | None:

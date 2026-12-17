@@ -2,11 +2,11 @@
 
 from datetime import datetime, timezone
 
-from dep_tools.namers import S3ItemPath
-from pystac import Item, Link
+from pystac import Item
 import pytest
 
-from catalog import collection_url, link_item_to_collection, population_collection
+from catalog import collection_url, population_collection
+import main
 
 FOLDER_URL = (
     "https://dep-public-prod.s3.us-west-2.amazonaws.com/dep_pdhhdx_population/0-2-0"
@@ -15,15 +15,7 @@ FOLDER_URL = (
 
 @pytest.fixture
 def itempath():
-    # Giving the region stops dep-tools looking it up over the network
-    return S3ItemPath(
-        bucket="dep-public-prod",
-        sensor="pdhhdx",
-        dataset_id="population",
-        version="0.2.0",
-        time="2023_2026",
-        region="us-west-2",
-    )
+    return main.item_path("dep-public-prod")
 
 
 def test_collection_url(itempath):
@@ -31,7 +23,7 @@ def test_collection_url(itempath):
 
 
 def test_population_collection(itempath):
-    collection = population_collection(itempath, 2023, 2026)
+    collection = population_collection(itempath)
 
     assert collection.id == "dep_pdhhdx_population"
     assert collection.get_self_href() == f"{FOLDER_URL}/collection.json"
@@ -46,16 +38,11 @@ def test_population_collection(itempath):
     assert parquet.roles == ["collection-mirror"]
 
 
-def test_link_item_to_collection_replaces_link(itempath):
+def test_items_link_to_collection_json(itempath):
+    # As run_task does for each tile's item
     item = Item("an-item", None, None, datetime(2026, 1, 1), {})
-    item.add_link(
-        Link(
-            "collection",
-            "https://stac.staging.digitalearthpacific.io/collections/a-collection",
-        )
-    )
+    item.set_collection(population_collection(itempath))
 
-    link_item_to_collection(item, itempath)
-
-    collection_links = item.get_links("collection")
-    assert [link.href for link in collection_links] == [f"{FOLDER_URL}/collection.json"]
+    links = [link for link in item.to_dict()["links"] if link["rel"] == "collection"]
+    assert [link["href"] for link in links] == [f"{FOLDER_URL}/collection.json"]
+    assert item.collection_id == "dep_pdhhdx_population"

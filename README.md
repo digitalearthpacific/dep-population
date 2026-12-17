@@ -14,8 +14,8 @@ One cloud-optimized GeoTIFF and one STAC item per DEP grid tile, in
 | `dep_pdhhdx_population_<column>_<row>_2023_2026_pop_per_sqkm.tif` | Persons per square kilometer, float32 |
 | `dep_pdhhdx_population_<column>_<row>_2023_2026.stac-item.json` | STAC item for the tile |
 
-Tiles are 96 km square with 100 m pixels, in the DEP grid (EPSG:3832). Only
-tiles that overlap a DEP country's land are made. A tile that no source grid
+Tiles are 96 km square with 100 m pixels, in the DEP grid (EPSG:3832). Only the
+517 tiles that overlap a DEP country's land are made. A tile that no source grid
 covers, such as one with only remote uninhabited islands, has no data in every
 pixel.
 
@@ -28,6 +28,9 @@ version's folder has a static STAC catalog:
 |---|---|
 | `collection.json` | STAC collection describing the dataset. Every item links to it. |
 | `dep_pdhhdx_population_0-2-0.parquet` | All items in one [stac-geoparquet](https://github.com/stac-utils/stac-geoparquet) file |
+
+Each item is dated by the source years: `start_datetime` 2023-01-01,
+`end_datetime` 2026-12-31, and `datetime` the middle of that span.
 
 Search the parquet file with [rustac](https://github.com/stac-utils/rustac-py),
 DuckDB or any GeoParquet reader. For example, to find the tiles that cover Suva:
@@ -62,9 +65,13 @@ with `403 Forbidden`.
 
 ## How it works
 
+The tiles to make, and the countries in each, are listed in
+`dep_population/tiles.csv`. It was built once from [GADM](https://gadm.org)
+country boundaries, so processing doesn't need them.
+
 For each tile, the processing:
 
-1. Finds the countries in the tile from GADM boundaries.
+1. Looks up the countries in the tile in `tiles.csv`.
 2. Downloads each country's population count grid and crops it to the tile.
 3. Divides counts by cell area to get density, in the grid's own projection.
    Reprojecting counts would make them wrong, so this happens first.
@@ -93,17 +100,27 @@ to S3. Each takes `--bucket <bucket>` for the output bucket (default
 
 Run `main.py` as a script, as above, not with `python -m`.
 
+To rebuild `tiles.csv`, for example if a country is added, run the command below
+and commit the result. It downloads GADM boundaries from UC Davis the first time.
+
+```bash
+uv run python dep_population/main.py make-tile-list
+```
+
 ## Tests
 
 ```bash
 uv run pytest                    # all tests; most download data
 uv run pytest -m "not network"   # offline tests only
+uv run pytest -m "not blocked"   # skip sites that may refuse the download (what CI runs)
 ```
 
 The network tests download Fiji's grid from S3 and process two Fiji tiles, one of
-which crosses 180°, and a patch of ocean with no data. They also download one country each from the Pacific Data Hub
-and WorldPop, so those two fail where those sites block the request. The GitHub
-Action runs the offline tests inside the Docker image before pushing it.
+which crosses 180°, and a patch of ocean with no data. They also download one
+country each from the Pacific Data Hub and WorldPop. Those two are marked
+`blocked`, because those sites refuse scripted downloads from some networks. The
+GitHub Action runs all tests except the `blocked` ones inside the Docker image
+before pushing it.
 
 ## Running on Argo
 
