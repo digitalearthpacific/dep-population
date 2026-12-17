@@ -20,9 +20,8 @@ def load_population_counts(country_code: str, area: GeoBox) -> xr.DataArray | No
     # Countries for which we fall back to WorldPop R2025A 2026 data
     worldpop_codes = ["ASM", "GUM", "MNP", "NCL", "PCN", "PNG", "PYF", "TKL"]
 
-    # Countries that have Pacific Data Hub (2026) or Fiji (2023) data. The Pacific
-    # Data Hub's Cloudflare bot check blocks scripted downloads, so these zips were
-    # downloaded from pacificdata.org by hand and copied to DEP's bucket.
+    # Countries that have Pacific Data Hub (2026) or Fiji (2023) data, copied by
+    # hand to DEP's bucket. The README explains why and lists the sources.
     raw = "https://dep-public-staging.s3.us-west-2.amazonaws.com/dep_population/raw"
     direct_downloads = dict(
         COK=f"{raw}/cok_popgrid_2026.zip",
