@@ -130,6 +130,10 @@ rerun only does what is missing. If every tile succeeds, it then writes the STAC
 catalog. If any fail, rerun the workflow: it makes only the missing tiles, then
 writes the catalog.
 
+All steps run on spot nodes. Making tiles downloads from outside AWS, so that
+step uses the `data-processing-public` tier to avoid NAT charges; the others
+use `data-processing`. See ADRs 0003 and 0004 in `internal-documentation`.
+
 ```bash
 argo submit -n argo .argo/population.yml
 argo submit -n argo .argo/population.yml -p bucket=dep-public-staging

@@ -78,6 +78,17 @@ spec:
     retryStrategy:
       limit: "2"
       retryPolicy: Always
+    # Public-subnet spot tier (internal-documentation ADR 0004): this step
+    # downloads from the Pacific Data Hub and WorldPop, outside AWS, so this
+    # skips the NAT gateway's per-GB charge. The other steps only read our
+    # us-west-2 bucket and stay on the private tier.
+    nodeSelector:
+      dep/workload: data-processing-public
+    tolerations:
+    - key: dep/workload
+      operator: Equal
+      value: data-processing-public
+      effect: NoSchedule
     container:
       image: "ghcr.io/digitalearthpacific/dep-population:{{ workflow.parameters.image-tag }}"
       resources:
