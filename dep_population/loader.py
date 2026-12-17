@@ -1,15 +1,9 @@
-from dep_tools.grids import gadm
 from odc.geo.geobox import GeoBox
 import odc.geo.xr
 import requests
 from rasterio.io import MemoryFile, ZipMemoryFile
 import rioxarray as rx
 import xarray as xr
-
-
-def country_codes_for_area(area: GeoBox) -> list[str]:
-    """Determine the country codes for countries within an area."""
-    return gadm().to_crs(area.crs).clip(area.boundingbox.bbox).GID_0.unique().tolist()
 
 
 def load_population_counts(country_code: str, area: GeoBox) -> xr.DataArray | None:
@@ -23,30 +17,30 @@ def load_population_counts(country_code: str, area: GeoBox) -> xr.DataArray | No
         Data in the native projection, which varies by country. If there is no data
         for the given country, returns None.
     """
-    # Countries for which we fallback to worldpop data
+    # Countries for which we fall back to WorldPop R2025A 2026 data
     worldpop_codes = ["ASM", "GUM", "MNP", "NCL", "PCN", "PNG", "PYF", "TKL"]
 
-    # Countries that have PDH or other (Fiji) data
+    # Countries that have PDH (2026) or other (Fiji, 2023) data
     direct_downloads = dict(
-        COK="https://pacificdata.org/data/dataset/e42508ea-22db-46d7-a00e-74fb4c4b7c8b/resource/79a4827c-efe8-40b4-ac28-2f2d0a4cafdf/download/COK_t_pop_2025.tif",
+        COK="https://pacificdata.org/data/dataset/027adf45-9d1b-4a65-a02b-772cec2d14d0/resource/f5c438dd-0e0b-40be-94ad-b35a8b656437/download/cok_popgrid_2026.zip",
         FJI="https://dep-public-staging.s3.us-west-2.amazonaws.com/dep_population/raw/Fiji+Population+Grids+2023.zip",
-        FSM="https://pacificdata.org/data/dataset/4c3857eb-5d8c-443e-8c30-95e4f2077ca4/resource/f486ea26-7112-423c-9370-08e95bc2669f/download/fsm_t_pop_2025.tif",
-        KIR="https://pacificdata.org/data/dataset/2d8164d6-3eb8-4244-94f2-1c0ae31f3358/resource/f43c0771-5dd1-46f3-af78-ab1f43ec3314/download/kir_popgrid_2025.zip",
-        MHL="https://pacificdata.org/data/dataset/700b0d93-43ad-46b4-a457-3b82ce491534/resource/7c9a96f4-80ed-4f93-80dc-2738437ff4fa/download/mhl_popgrid_2025.zip",
-        NIU="https://pacificdata.org/data/dataset/b4b7a543-5771-47ce-ad78-3c1c73440546/resource/e68f4300-96c0-4b19-a296-d74e9a257c17/download/niu_popgrid_2025.zip",
-        NRU="https://pacificdata.org/data/dataset/2c6631ff-78c5-4e2a-9f32-28a64b266ac1/resource/daff6247-4768-4c23-b360-acad66992f4f/download/nru_popgrid_2025.zip",
-        PLW="https://pacificdata.org/data/dataset/c36168cf-fb21-410b-81ed-08df086787b0/resource/bbd0e159-940b-4943-82f0-57cda2f91537/download/plw_popgrid_2025.zip",
-        SLB="https://pacificdata.org/data/dataset/fd59acdf-5b1f-4113-84e1-0394df21d9f7/resource/61e6c298-9487-4169-8131-4513e82a8e37/download/slb_t_pop_2025.tif",
-        TON="https://pacificdata.org/data/dataset/fbe1fdeb-8131-4529-befb-3da1a3c742ef/resource/a144afc4-27ba-47af-bacc-f268f2498254/download/ton_popgrid_2025.zip",
-        TUV="https://pacificdata.org/data/dataset/3506e5bd-7afe-413d-a035-32ed5be960c6/resource/b207ed9e-bcae-48a3-83d7-522535fedb86/download/tuv_popgrid_2025.zip",
-        VUT="https://pacificdata.org/data/dataset/6a25bbf8-a18d-4f30-9da0-577e1c40db8b/resource/8c5d67bd-afa5-448a-9eec-797d09768bf3/download/vut_t_pop_2025.tif",
-        WLF="https://pacificdata.org/data/dataset/9fb68cd6-f83b-440a-b646-7afeb8d76598/resource/b51b4269-c58e-4b19-8b28-f49a5838c12c/download/wlf_t_pop_2025.tif",
-        WSM="https://pacificdata.org/data/dataset/bb75be51-0b1d-4fbc-834e-f190b35121dd/resource/3441310e-3bda-4748-b41b-3f03d4b230c2/download/wsm_t_pop_2025.tif",
+        FSM="https://pacificdata.org/data/dataset/fa5e834a-4258-4fcf-8c59-74d4a2d5f420/resource/f522beaf-75bf-489f-a640-ee4d2cd68802/download/fsm_popgrid_2026.zip",
+        KIR="https://pacificdata.org/data/dataset/d0c7c3a3-1ff1-48c5-89a2-1cb706d78bed/resource/91f12748-c18b-4089-8ad7-d565ba6b87db/download/kir_popgrid_2026.zip",
+        MHL="https://pacificdata.org/data/dataset/6f131699-32cc-4d78-aa08-f4f03a1d6f1b/resource/7f251bf2-5d06-4fc1-a636-b6b7c6bd45f8/download/mhl_popgrid_2026.zip",
+        NIU="https://pacificdata.org/data/dataset/c9da2914-8381-4f63-acd3-db1c98c7697b/resource/855f72ef-f3ff-4dd4-a455-2598b6333ec3/download/niu_popgrid_2026.zip",
+        NRU="https://pacificdata.org/data/dataset/01616881-3cd0-49b8-9d2d-132cb9d775d4/resource/eedbb335-e89f-4669-a95e-8ad99a164849/download/nru_popgrid_2026.zip",
+        PLW="https://pacificdata.org/data/dataset/4bcc5dcb-a9bc-49ef-85da-114f6bdbb0e8/resource/7b7e4a75-0821-4d6a-83c3-15c33771f922/download/plw_popgrid_2026.zip",
+        SLB="https://pacificdata.org/data/dataset/aa6136cb-af04-40f3-8601-2a51073083a0/resource/9f348dbb-70a4-4b59-a64a-17a61cd79960/download/slb_t_pop_2026.zip",
+        TON="https://pacificdata.org/data/dataset/1769723c-924d-4dd5-a31c-5925b1c90e5f/resource/3b52b8f8-3761-4e46-9538-e9e9e2c409e5/download/ton_popgrid_2026.zip",
+        TUV="https://pacificdata.org/data/dataset/9948ab3f-6ac1-4ccb-baab-3e6ea3d18e5a/resource/af37664a-cf87-43b9-8df5-b97a33d9bbea/download/tuv_popgrid_2026.zip",
+        VUT="https://pacificdata.org/data/dataset/8020ae25-1c46-40db-af99-f14961a7d9ac/resource/ceb71906-5081-4c46-b9b0-928fde249e99/download/vut_popgrid_2026.zip",
+        WLF="https://pacificdata.org/data/dataset/b18c3709-bfb7-4900-bcf5-024087bd0c3e/resource/dd2a4ccb-4544-4326-9c92-691738fe87d5/download/wlf_popgrid_2026.zip",
+        WSM="https://pacificdata.org/data/dataset/f9d508ff-01a5-478f-b410-95e49275bd92/resource/89ee2ec1-a0d1-4766-8e7e-9908407711b8/download/wsm_popgrid_2026.zip",
     )
 
     if country_code.upper() in worldpop_codes:
-        base = "https://data.worldpop.org/GIS/Population/Global_2015_2030/R2024B/2025/"
-        suffix = "_pop_2025_CN_100m_R2024B_v1.tif"
+        base = "https://data.worldpop.org/GIS/Population/Global_2015_2030/R2025A/2026/"
+        suffix = "_pop_2026_CN_100m_R2025A_v1.tif"
         url = f"{base}/{country_code.upper()}/v1/100m/constrained/{country_code.lower()}{suffix}"
         return _open_via_memoryfile(url, country_code, area)
     elif country_code.upper() in direct_downloads.keys():
@@ -81,7 +75,7 @@ def _open_via_memoryfile(
             if country_code == "FJI":
                 tif_file = "1_FJI_t_pop_ahs_2023.tif"
             else:
-                tif_file = f"{country_code.upper()}_t_pop_2025.tif"
+                tif_file = f"{country_code.upper()}_t_pop_2026.tif"
             with zipmemfile.open(tif_file) as tifmemfile:
                 return _open_and_crop(tifmemfile, area)
     with MemoryFile(resp.content) as memfile:

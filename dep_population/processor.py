@@ -8,7 +8,7 @@ def population_density(population_count: xr.DataArray) -> xr.DataArray:
     """Convert the given population counts to densities
 
     Args:
-        population_count: A DataArray where each cell contains the 
+        population_count: A DataArray where each cell contains the
         population count in that location.
 
     Returns:
@@ -39,12 +39,14 @@ def area_raster(da: xr.DataArray) -> xr.DataArray:
         return _area_raster_4326(da)
     else:
         # Area is just the squared resolution
-        return xr.full_like(da, abs(np.prod(da.rio.resolution())).astype("float32"))
+        resolution = da.odc.geobox.resolution
+        return xr.full_like(da, np.float32(abs(resolution.x * resolution.y)))
 
 
 def _area_raster_4326(da: xr.DataArray) -> xr.DataArray:
     geod = Geod(ellps="WGS84")
-    an_x = float(da.x[0])
+    y_dim, x_dim = da.odc.spatial_dims
+    an_x = float(da[x_dim][0])
     res = da.odc.geobox.resolution
 
     area_da_for_y = xr.DataArray(
@@ -59,10 +61,10 @@ def _area_raster_4326(da: xr.DataArray) -> xr.DataArray:
                     )
                 )[0]
             )
-            for y in da.y
+            for y in da[y_dim]
         ],
-        coords=dict(y=da.y),
-        dims="y",
+        coords={y_dim: da[y_dim]},
+        dims=y_dim,
     )
 
     return area_da_for_y * xr.ones_like(da)
