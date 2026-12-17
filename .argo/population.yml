@@ -33,7 +33,7 @@ spec:
   arguments:
     parameters:
     - name: image-tag
-      value: "v0.2.0" # ghcr.io/digitalearthpacific/dep-population tag
+      value: "v0.2.0.post1" # ghcr.io/digitalearthpacific/dep-population tag
     - name: bucket
       value: "dep-public-prod" # Outputs go to s3://<bucket>/dep_pdhhdx_population/
   templates:
