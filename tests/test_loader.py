@@ -1,10 +1,8 @@
 """Tests for loading population counts.
 
-The network tests download source rasters: Fiji and Nauru (Pacific Data Hub
-data) from DEP's S3 bucket, and one small country from WorldPop. Skip them
-offline with `pytest -m "not network"`. The WorldPop one is also marked
-`blocked`, because that site refuses scripted downloads from some networks; CI
-skips it with `pytest -m "not blocked"`.
+The network tests download source rasters from DEP's S3 bucket: Fiji, Nauru
+(Pacific Data Hub data) and Tokelau (WorldPop data). Skip them offline with
+`pytest -m "not network"`.
 """
 
 from odc.geo.geobox import GeoBox
@@ -30,7 +28,7 @@ def test_country_without_data_returns_none():
     [
         pytest.param("FJI", SUVA, id="dep-s3"),
         pytest.param("NRU", NAURU, id="pacific-data-hub"),
-        pytest.param("TKL", FAKAOFO, id="worldpop", marks=pytest.mark.blocked),
+        pytest.param("TKL", FAKAOFO, id="worldpop"),
     ],
 )
 def test_load_population_counts_has_people(country_code, area):

@@ -15,7 +15,7 @@ argo lint --offline .argo/population.yml
 
 - Run `main.py` as a script, not as a module: it uses flat imports (`from loader import ...`). Pytest gets the same via `pythonpath = ["dep_population"]` in `pyproject.toml`.
 - dep-tools comes from PyPI as `depacific-tools` (imported as `dep_tools`) and needs Python ≥ 3.11.
-- Tests use real data, not mocks. Mark tests that download with `network`, and those that download from WorldPop also with `blocked`; CI runs `-m "not blocked"`.
+- Tests use real data, not mocks. Mark tests that download with `network`; CI runs all tests.
 - The Docker image uses rasterio's bundled GDAL, which needs `libexpat1` from apt.
 
 ## Architecture

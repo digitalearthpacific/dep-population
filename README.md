@@ -53,11 +53,17 @@ countries are 2026.
 |---|---|---|
 | COK, FSM, KIR, MHL, NIU, NRU, PLW, SLB, TON, TUV, VUT, WLF, WSM | [Pacific Data Hub](https://pacificdata.org) population grids from SPC's Statistics for Development Division, copied to `s3://dep-public-staging/dep_population/raw/` | 2026 |
 | FJI | Fiji Population Grids, copied to `s3://dep-public-staging/dep_population/raw/` | 2023 |
-| ASM, GUM, MNP, NCL, PCN, PNG, PYF, TKL | [WorldPop](https://www.worldpop.org) constrained 100 m estimates, release R2025A | 2026 |
+| ASM, GUM, MNP, NCL, PCN, PNG, PYF, TKL | [WorldPop](https://www.worldpop.org) constrained 100 m estimates, release R2025A, copied to `s3://dep-public-staging/dep_population/raw/` | 2026 |
 
 SPC recommends WorldPop for the countries it doesn't make grids for. WorldPop
-labels R2025A an alpha release that may change. The WorldPop download links are
-in `dep_population/loader.py`.
+labels R2025A an alpha release that may change.
+
+WorldPop's server has gone down under load, so its 8 GeoTIFFs were downloaded one
+at a time and copied to the bucket with their original names. Each came from
+`https://data.worldpop.org/GIS/Population/Global_2015_2030/R2025A/2026/<ISO3>/v1/100m/constrained/<iso3>_pop_2026_CN_100m_R2025A_v1.tif`,
+where `<ISO3>` is the upper-case and `<iso3>` the lower-case country code. To
+update them, download the new files with a pause between each, upload them to the
+same folder, and change the file name in `loader.py` if it differs.
 
 The Pacific Data Hub puts a Cloudflare bot check in front of all of
 pacificdata.org, including its CKAN API, and an API token doesn't get past it. So
@@ -115,15 +121,12 @@ uv run python dep_population/main.py make-tile-list
 ```bash
 uv run pytest                    # all tests; most download data
 uv run pytest -m "not network"   # offline tests only
-uv run pytest -m "not blocked"   # skip sites that may refuse the download (what CI runs)
 ```
 
 The network tests download Fiji's grid from S3 and process two Fiji tiles, one of
 which crosses 180°, and a patch of ocean with no data. They also download Nauru's Pacific Data Hub
-grid from S3 and one country from WorldPop. The WorldPop one is marked `blocked`,
-because that site refuses scripted downloads from some networks. The
-GitHub Action runs all tests except the `blocked` ones inside the Docker image
-before pushing it.
+grid and Tokelau's WorldPop grid from S3. The GitHub Action runs all tests inside
+the Docker image before pushing it.
 
 ## Running on Argo
 
@@ -133,9 +136,10 @@ rerun only does what is missing. If every tile succeeds, it then writes the STAC
 catalog. If any fail, rerun the workflow: it makes only the missing tiles, then
 writes the catalog.
 
-All steps run on spot nodes. Making tiles downloads from outside AWS, so that
-step uses the `data-processing-public` tier to avoid NAT charges; the others
-use `data-processing`. See ADRs 0003 and 0004 in `internal-documentation`.
+All steps run on the `data-processing` tier's spot nodes, in private subnets.
+They read and write only buckets in the cluster's region (us-west-2), which the
+S3 gateway endpoint reaches without NAT charges. See ADRs 0003 and 0004 in
+`internal-documentation`.
 
 ```bash
 argo submit -n argo .argo/population.yml
@@ -144,7 +148,7 @@ argo submit -n argo .argo/population.yml -p bucket=dep-public-staging
 
 Parameters (see `.argo/population.yml`):
 
-- `image-tag`: tag of `ghcr.io/digitalearthpacific/dep-population` (default `v0.2.0`)
+- `image-tag`: tag of `ghcr.io/digitalearthpacific/dep-population` (default `v0.2.0.post2`)
 - `bucket`: output bucket (default `dep-public-prod`)
 
 The image is built from the `Dockerfile` and pushed to the GitHub Container
