@@ -17,22 +17,28 @@ def load_population_counts(country_code: str, area: GeoBox) -> xr.DataArray | No
         Data in the native projection, which varies by country. If there is no data
         for the given country, returns None.
     """
-    # Countries for which we fall back to WorldPop R2025A 2026 data
-    worldpop_codes = ["ASM", "GUM", "MNP", "NCL", "PCN", "PNG", "PYF", "TKL"]
-
-    # Countries that have Pacific Data Hub (2026) or Fiji (2023) data, copied by
-    # hand to DEP's bucket. The README explains why and lists the sources.
+    # Each country's population grid, copied by hand to DEP's bucket from the
+    # Pacific Data Hub (2026), Fiji (2023) or WorldPop R2025A (2026). The README
+    # explains why and lists the sources.
     raw = "https://dep-public-staging.s3.us-west-2.amazonaws.com/dep_population/raw"
-    direct_downloads = dict(
+    source_urls = dict(
+        ASM=f"{raw}/asm_pop_2026_CN_100m_R2025A_v1.tif",
         COK=f"{raw}/cok_popgrid_2026.zip",
         FJI=f"{raw}/Fiji+Population+Grids+2023.zip",
         FSM=f"{raw}/fsm_popgrid_2026.zip",
+        GUM=f"{raw}/gum_pop_2026_CN_100m_R2025A_v1.tif",
         KIR=f"{raw}/kir_popgrid_2026.zip",
         MHL=f"{raw}/mhl_popgrid_2026.zip",
+        MNP=f"{raw}/mnp_pop_2026_CN_100m_R2025A_v1.tif",
+        NCL=f"{raw}/ncl_pop_2026_CN_100m_R2025A_v1.tif",
         NIU=f"{raw}/niu_popgrid_2026.zip",
         NRU=f"{raw}/nru_popgrid_2026.zip",
+        PCN=f"{raw}/pcn_pop_2026_CN_100m_R2025A_v1.tif",
         PLW=f"{raw}/plw_popgrid_2026.zip",
+        PNG=f"{raw}/png_pop_2026_CN_100m_R2025A_v1.tif",
+        PYF=f"{raw}/pyf_pop_2026_CN_100m_R2025A_v1.tif",
         SLB=f"{raw}/slb_t_pop_2026.zip",
+        TKL=f"{raw}/tkl_pop_2026_CN_100m_R2025A_v1.tif",
         TON=f"{raw}/ton_popgrid_2026.zip",
         TUV=f"{raw}/tuv_popgrid_2026.zip",
         VUT=f"{raw}/vut_popgrid_2026.zip",
@@ -40,15 +46,9 @@ def load_population_counts(country_code: str, area: GeoBox) -> xr.DataArray | No
         WSM=f"{raw}/wsm_popgrid_2026.zip",
     )
 
-    if country_code.upper() in worldpop_codes:
-        base = "https://data.worldpop.org/GIS/Population/Global_2015_2030/R2025A/2026/"
-        suffix = "_pop_2026_CN_100m_R2025A_v1.tif"
-        url = f"{base}/{country_code.upper()}/v1/100m/constrained/{country_code.lower()}{suffix}"
+    url = source_urls.get(country_code.upper())
+    if url is not None:
         return _open_via_memoryfile(url, country_code, area)
-    elif country_code.upper() in direct_downloads.keys():
-        return _open_via_memoryfile(
-            direct_downloads[country_code.upper()], country_code, area
-        )
 
 
 def _open_and_crop(src, area: GeoBox) -> xr.DataArray | None:

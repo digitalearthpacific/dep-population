@@ -24,5 +24,4 @@ dev = [
 pythonpath = ["dep_population"]
 markers = [
     "network: reads source data and boundaries over the internet",
-    "blocked: downloads from a site that refuses scripted requests from some networks",
 ]

@@ -13,11 +13,10 @@ ENV PATH="/code/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 COPY dep_population dep_population
 
 # Test image: adds pytest and the tests. CI runs it before pushing the image.
-# Tests marked `blocked` are skipped: those sites refuse scripted downloads.
 FROM app AS test
 RUN uv sync --frozen --no-install-project
 COPY tests tests
-CMD ["pytest", "-m", "not blocked"]
+CMD ["pytest"]
 
 # The image Argo runs. It is the last stage, so a plain `docker build` makes it.
 FROM app
